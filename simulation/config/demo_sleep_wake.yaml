@@ -1,0 +1,13 @@
+# Sleep -> wake -> back to sleep, with the folded "curl" sleep pose.
+# A person stands in front of the desk the whole time. Curled up with its head down, the robot
+# can't see them through its wrist camera, so it is woken by a spoken "hey!" (the wake command).
+# After unfolding it sees the person and listens; then it is told to sleep and folds back up.
+duration: 21
+
+keyframes:
+  - {t: 0, present: true, head: [0.62, 0.05, 0.42], emotion: neutral}
+  - {t: 21, head: [0.62, 0.05, 0.42]}
+
+commands:
+  - {t: 5.0, name: wake}     # "hey!"
+  - {t: 14.0, name: sleep}

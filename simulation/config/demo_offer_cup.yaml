@@ -1,0 +1,11 @@
+# Offer cup: forethought -> real grasp -> hold it out to the person -> put it back -> content.
+# Record with --start 4.5 so the video begins with the robot already awake and listening.
+duration: 50
+
+keyframes:
+  - {t: 0, present: true, head: [0.62, 0.0, 0.42], emotion: neutral}
+  - {t: 50, head: [0.62, 0.0, 0.42]}
+
+commands:
+  - {t: 0.2, name: wake}
+  - {t: 6.5, name: offer_cup}

@@ -1,0 +1,36 @@
+# M1 demo, recreated with the current system (T1-T3): wrist-camera perception, curled sleep woken
+# by IRO (wake_mode iro), Takayama forethought/reaction, real cup grasp for bring_cup, minimal UI.
+# Keyframes are the TRUE person; the robot perceives them through its wrist camera.
+#   run_sim.py --perception script --script config/demo_m1_v2.yaml --wake-mode iro --record outputs/m1_demo_v2.mp4
+duration: 130
+
+keyframes:
+  - {t: 0,   present: false}                                                  # nobody -> sleep (curled)
+  - {t: 4,   present: true, head: [2.40, 0.80, 0.45], emotion: neutral}       # walks in across the room
+  - {t: 5,   head: [2.30, 0.75, 0.45]}
+  - {t: 11,  head: [0.65, 0.10, 0.42]}                                        # IRO: approaching -> notice -> wake -> listen
+  - {t: 15,  head: [0.65, 0.10, 0.42]}
+  - {t: 17.5, head: [0.60, -0.22, 0.40]}                                      # moves around -> gaze follows
+  - {t: 20,  head: [0.68, 0.25, 0.46]}
+  - {t: 22,  head: [0.62, 0.00, 0.42], emotion: neutral}
+  - {t: 23,  emotion: happy}                                                  # -> happy
+  - {t: 29,  emotion: happy}
+  - {t: 30,  emotion: neutral}                                                # -> listen
+  - {t: 31.5, emotion: neutral}
+  - {t: 32,  emotion: {sad: 0.75, neutral: 0.25}}                             # -> sad / comforting
+  - {t: 40,  emotion: {sad: 0.75, neutral: 0.25}}
+  - {t: 41,  emotion: happy}                                                  # cheered up -> comforted -> happy
+  - {t: 46,  emotion: happy}
+  - {t: 47,  emotion: neutral}                                                # -> listen
+  - {t: 110.5, emotion: neutral}
+  - {t: 111, emotion: surprise}                                               # sudden surprise -> startle
+  - {t: 112.5, emotion: surprise}
+  - {t: 113, emotion: neutral, head: [0.62, 0.00, 0.42]}
+  - {t: 117, head: [0.62, 0.00, 0.42]}
+  - {t: 121, head: [1.90, -0.60, 0.45]}                                       # walks away ...
+  - {t: 121.1, present: false}                                                # ... gone -> left_alone -> sleep
+
+commands:
+  - {t: 50, name: remind}      # look, point at the cup, talk
+  - {t: 58, name: bring_cup}   # glance -> forethought -> real pick -> hold out -> leave it in front of the person
+  - {t: 98, name: dance}

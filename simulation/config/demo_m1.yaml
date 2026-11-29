@@ -1,0 +1,29 @@
+# M1 demo: a scripted person exercising every behaviour mode (fake perception).
+# head = [x toward user, y left, z up] metres from the robot base; the desk top is z = 0.
+duration: 108
+
+keyframes:
+  - {t: 0,  present: false}                                                  # nobody -> sleep
+  - {t: 5,  present: true, head: [1.70, 0.45, 0.45], intent: 0.10, emotion: neutral}
+  - {t: 11, head: [0.65, 0.10, 0.42], intent: 0.85}                          # walks up -> wake -> listen
+  - {t: 14, head: [0.65, 0.10, 0.42]}
+  - {t: 17, head: [0.60, -0.22, 0.40]}                                       # moves around -> gaze follows
+  - {t: 20, head: [0.68, 0.25, 0.46]}
+  - {t: 23, head: [0.62, 0.00, 0.42], emotion: neutral}
+  - {t: 24, emotion: happy}                                                  # -> happy
+  - {t: 31, emotion: happy}
+  - {t: 32, emotion: neutral}                                                # -> listen
+  - {t: 34, emotion: {sad: 0.75, neutral: 0.25}}                             # -> sad / comforting
+  - {t: 43, emotion: {sad: 0.75, neutral: 0.25}}
+  - {t: 44, emotion: neutral}                                                # -> listen
+  - {t: 87.5, emotion: neutral}
+  - {t: 88, emotion: surprise}                                               # sudden surprise -> startle
+  - {t: 89.5, emotion: surprise}
+  - {t: 90, emotion: neutral, head: [0.62, 0.00, 0.42]}
+  - {t: 95, head: [1.80, -0.50, 0.45], intent: 0.1}                          # walks away
+  - {t: 95.1, present: false}                                                # gone -> sleep after 8 s
+
+commands:
+  - {t: 47, name: remind}        # remind (look, point at the cup, talk)
+  - {t: 55, name: bring_cup}     # glance -> think (looks at cup) -> pick placeholder -> failure -> retry -> give up
+  - {t: 77, name: dance}
