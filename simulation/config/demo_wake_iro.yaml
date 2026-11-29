@@ -1,0 +1,16 @@
+# Wake path 1, with IRO (run with --wake-mode iro). The arm sleeps curled up, head down: it can't
+# see anyone. IRO, across the room, watches with its own camera; when the person walks toward the
+# desk it sends "person_approaching" (with where they are) over the swarm bus. The arm turns its
+# head that way (forethought), wakes up, and from then on tracks the person with its wrist camera.
+duration: 24
+
+keyframes:
+  - {t: 0,  present: false}
+  - {t: 3,  present: true, head: [2.60, 0.90, 0.45], emotion: neutral}      # walks in at the far end of the room
+  - {t: 4,  head: [2.45, 0.85, 0.45]}
+  - {t: 11, head: [0.65, 0.10, 0.42]}                                        # walks up to the desk
+  - {t: 15, head: [0.65, 0.10, 0.42]}
+  - {t: 16, emotion: happy}
+  - {t: 21, emotion: happy}
+  - {t: 22, emotion: neutral}
+  - {t: 24, head: [0.62, 0.05, 0.42]}

@@ -1,0 +1,25 @@
+# Wake path 2, the arm alone (run with --wake-mode alone). No IRO. Two ways to wake:
+#   A) a slow peek (head up ~2 s every 20-30 s; the first comes 26.3 s into sleep) sees the person
+#      who walked up quietly and is waiting at the desk;
+#   B) after the person leaves and the arm has gone back to sleep, they come back and say "hey"
+#      (a simulated "voice heard" event; on the real arm: USB mic + Vosk).
+duration: 68
+
+keyframes:
+  - {t: 0,  present: false}
+  - {t: 12, present: true, head: [2.20, 0.70, 0.45], emotion: neutral}      # A: walks in quietly ...
+  - {t: 13, head: [2.05, 0.65, 0.45]}
+  - {t: 19, head: [0.66, 0.08, 0.42]}                                        # ... and waits at the desk
+  - {t: 34, head: [0.64, 0.05, 0.42], emotion: neutral}
+  - {t: 35, emotion: happy}
+  - {t: 38, emotion: happy}
+  - {t: 39, emotion: neutral}
+  - {t: 40, head: [0.64, 0.05, 0.42]}
+  - {t: 43, head: [1.90, -0.60, 0.45]}                                       # leaves ...
+  - {t: 43.1, present: false}                                                # ... the arm is left alone -> sleep
+  - {t: 52, present: true, head: [2.10, 0.70, 0.45]}                         # B: comes back ...
+  - {t: 57, head: [0.64, 0.05, 0.42]}
+  - {t: 68, head: [0.63, 0.04, 0.42]}
+
+voice:
+  - {t: 59, text: hey}                                                       # ... and says "hey"

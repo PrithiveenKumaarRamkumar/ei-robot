@@ -1,0 +1,37 @@
+# T1 demo: a scripted person; the robot perceives them only through its wrist camera.
+# The keyframes are the TRUE person (the sphere in the sim). What the robot believes (present, head
+# position, intent) comes from its wrist-camera image; emotions are the person's face attributes,
+# readable only while the face is visible to the wrist camera. `intent` is not used here
+# (the wrist perception computes it from the approach).
+# head = [x toward user, y left, z up] metres from the robot base; the desk top is z = 0.
+duration: 112
+
+keyframes:
+  - {t: 0,  present: false}                                                  # nobody -> sleep (dozing, eye open)
+  - {t: 4,  present: true, head: [1.70, 0.45, 0.45], emotion: neutral}       # appears far away: seen, low intent
+  - {t: 6,  head: [1.65, 0.40, 0.45]}
+  - {t: 11, head: [0.65, 0.10, 0.42]}                                        # walks up -> notice (forethought) -> wake -> listen
+  - {t: 15, head: [0.65, 0.10, 0.42]}
+  - {t: 17.5, head: [0.60, -0.22, 0.40]}                                     # moves around -> gaze follows
+  - {t: 20, head: [0.68, 0.25, 0.46]}
+  - {t: 22, head: [0.62, 0.00, 0.42], emotion: neutral}
+  - {t: 23, emotion: happy}                                                  # -> happy (mirroring)
+  - {t: 29, emotion: happy}
+  - {t: 30, emotion: neutral}                                                # -> listen
+  - {t: 32, emotion: {sad: 0.75, neutral: 0.25}}                             # -> sad / comforting
+  - {t: 40, emotion: {sad: 0.75, neutral: 0.25}}
+  - {t: 41, emotion: happy}                                                  # cheered up -> comforted (success reaction) -> happy
+  - {t: 46, emotion: happy}
+  - {t: 47, emotion: neutral}                                                # -> listen
+  - {t: 92.5, emotion: neutral}
+  - {t: 93, emotion: surprise}                                               # sudden surprise -> startle
+  - {t: 94.5, emotion: surprise}
+  - {t: 95, emotion: neutral, head: [0.62, 0.00, 0.42]}
+  - {t: 98, head: [0.62, 0.00, 0.42]}
+  - {t: 102, head: [1.90, -0.60, 0.45]}                                      # walks away (tracked) ...
+  - {t: 102.1, present: false}                                               # ... and leaves -> left_alone (failure reaction) -> sleep
+
+commands:
+  - {t: 50, name: remind}        # remind (look, point at the cup, talk)
+  - {t: 58, name: bring_cup}     # glance -> forethought (cup) -> pick placeholder -> failure reaction -> retry -> give up
+  - {t: 81, name: dance}

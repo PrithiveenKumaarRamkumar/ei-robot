@@ -1,0 +1,160 @@
+# Buddy arm behaviour rules. Edit freely; the file is read when the program starts.
+#
+# ── Variables you can use in `when:` ───────────────────────────────────────────────────────────
+#   present          true/false  someone is detected
+#   intent           0..1        smoothed probability that the person wants to interact
+#   emotion.<name>   0..1        smoothed emotion probabilities:
+#                                angry, disgust, fear, happy, sad, surprise, neutral
+#   top_emotion      text        the largest emotion, e.g. top_emotion == 'happy'
+#   distance         metres      head distance from the robot base (99 if nobody)
+#   approach_speed   m/s         how fast the head is coming closer (negative = moving away)
+#   present_for      seconds     how long the person has been continuously visible
+#   absent_for       seconds     how long nobody has been visible
+#   in_state_for     seconds     time spent in the current state
+#   command          text        latest unhandled task command ('' if none), e.g. 'bring_cup'
+#   task_result      text        'success' / 'failure' from the current action ('' otherwise)
+#   retries          number      retries used in the current task
+#   in_view          true/false  the person is seen right now (not just remembered)
+#   wake_mode        text        'iro' or 'alone' (set below)
+#   event            text        latest observer event ('' if none, 3 s), e.g. 'person_approaching' (IRO)
+#   voice            text        latest phrase heard by the microphone ('' if none, 3 s)
+#   wake_word        true/false  that phrase contains one of wake_words
+#
+# ── States ─────────────────────────────────────────────────────────────────────────────────────
+#   behavior   which motion to play (listen, happy, sad, think, startle, dance, sleep, wake,
+#              remind, glance, pick_place, forethought, reaction, offer_cup)
+#   gaze       what the head looks at: person, cup, last_person (where they were last seen), none
+#   min_time   seconds before ordinary transitions may leave (urgent ones still can)
+#   max_time   seconds after which the state ends by itself and goes to `then`
+#   then       next state when max_time passes or the behaviour finishes
+#   params     extra settings passed to the behaviour
+#   mode_params  extra params only in one wake_mode, e.g. {alone: {peek: true}}
+#
+# ── Transitions ────────────────────────────────────────────────────────────────────────────────
+#   Checked top to bottom every update; the first one that matches wins.
+#   from       a state, a list of states, or "*" for any state
+#   when       condition (see variables above)
+#   hold       the condition must stay true this many seconds first
+#   urgent     true = may interrupt a state's min_time
+#   consume    true = the command / event / voice cue is used up when this transition fires
+#   do         start_task (resets retries) or retry (adds one retry)
+
+smoothing:          # 0..1 per message; higher reacts faster, lower is steadier
+  intent: 0.25
+  emotion: 0.15
+  head: 0.4
+
+command_timeout: 15   # seconds an unhandled command waits before it is dropped
+event_timeout: 3      # seconds an event / voice cue stays valid
+initial: sleep
+
+# ── How the sleeping arm notices someone (switch here; run_sim --wake-mode overrides) ───────────
+#   iro    IRO, the companion robot, sees the person approaching with its own camera and sends
+#          "person_approaching" (with where they are) over the swarm bus; the arm turns that way
+#          and wakes. The arm stays curled with its head down meanwhile.
+#   alone  no IRO: the arm wakes on a voice cue (wake_words, heard by the mic near the arm) or
+#          when one of its slow peeks (head up for ~2 s every 20-30 s) sees a person.
+wake_mode: iro
+wake_words: [hey, hello, hi buddy, buddy]
+
+states:
+  sleep:    {behavior: sleep, gaze: none, min_time: 4, mode_params: {alone: {peek: true, peek_every: [20, 30]}}}  # a commanded sleep sticks for a moment
+  # Forethought (Takayama et al. 2011): before engaging, the head turns to the person first,
+  # body follows, a short still "deciding" pause, then the wake-up.
+  notice:   {behavior: forethought, gaze: person, max_time: 0.8, then: wake, params: {lead: 0.8, posture: peek, lean: 0.0, rise: 0.0}}
+  wake:     {behavior: wake, gaze: person, max_time: 2.4, then: listen}
+  listen:   {behavior: listen, gaze: person}
+  happy:    {behavior: happy, gaze: person, min_time: 3}
+  sad:      {behavior: sad, gaze: person, min_time: 4}
+  startle:  {behavior: startle, gaze: person, max_time: 1.8, then: listen}
+  dance:    {behavior: dance, gaze: none, max_time: 10, then: listen, params: {bpm: 112}}
+  remind:   {behavior: remind, gaze: person, max_time: 6.5, then: listen, params: {target: cup}}
+
+  # Reactions to the outcome of the robot's own goals (Takayama et al. 2011):
+  comforted:  {behavior: reaction, gaze: person, max_time: 2.4, then: happy, params: {outcome: success}}           # cheering up worked
+  left_alone: {behavior: reaction, gaze: last_person, max_time: 3.6, then: sleep, params: {outcome: failure}}      # the person walked off
+
+  # "bring cup": forethought before the action, reaction after it
+  cup_glance:      {behavior: glance, gaze: person, max_time: 1.2, then: cup_think}
+  cup_think:       {behavior: forethought, gaze: cup, max_time: 1.8, then: cup_pick, params: {lead: 1.8, lean: 0.6, rise: 0.2}}
+  cup_retry_think: {behavior: forethought, gaze: cup, max_time: 1.2, then: cup_pick, params: {lead: 1.2, lean: 0.8, rise: 0.0}}
+  cup_pick:        {behavior: offer_cup, gaze: none, max_time: 70, params: {object: cup, place: handover, hold: 1.0}}   # real grasp; leaves the cup in front of the person
+  cup_success:     {behavior: reaction, gaze: cup, max_time: 2.4, then: happy, params: {outcome: success, then_look: person}}
+  cup_failure:     {behavior: reaction, gaze: cup, max_time: 3.6, params: {outcome: failure, then_look: person}}
+  cup_gave_up:     {behavior: sad, gaze: person, max_time: 4, then: listen}
+
+  # "offer cup": real grasp. Forethought (glance at the person, look at the cup, readiness pause),
+  # pick with a slow final approach, hold it out to the person, put it back, content reaction.
+  offer_glance:      {behavior: glance, gaze: person, max_time: 1.2, then: offer_think}
+  offer_think:       {behavior: forethought, gaze: cup, max_time: 1.6, then: offer_do, params: {lead: 1.6, lean: 0.5, rise: 0.2}}
+  offer_retry_think: {behavior: forethought, gaze: cup, max_time: 1.2, then: offer_do, params: {lead: 1.2, lean: 0.8, rise: 0.0}}
+  offer_do:          {behavior: offer_cup, gaze: none, max_time: 70, params: {object: cup, home: cup_home, pitch: -0.5, offer_pitch: -0.3, hold: 2.5}}
+  offer_content:     {behavior: reaction, gaze: person, max_time: 2.4, then: listen, params: {outcome: success, scale: 0.45}}
+  offer_failure:     {behavior: reaction, gaze: cup, max_time: 3.6, params: {outcome: failure, then_look: person}}
+  offer_gave_up:     {behavior: sad, gaze: person, max_time: 4, then: listen}
+
+  # "The forgotten note" (task from IRO over the swarm bus): glance at the person, forethought on the
+  # note, pick it, hold it out until the person's hand takes it, small content reaction.
+  note_glance:      {behavior: glance, gaze: person, max_time: 1.2, then: note_think}
+  note_think:       {behavior: forethought, gaze: note, max_time: 1.6, then: note_do, params: {lead: 1.6, lean: 0.5, rise: 0.2}}
+  note_retry_think: {behavior: forethought, gaze: note, max_time: 1.2, then: note_do, params: {lead: 1.2, lean: 0.8, rise: 0.0}}
+  note_do:          {behavior: offer_cup, gaze: none, max_time: 80, params: {object: note, home: note_home, handoff: true, offer_dist: 0.38, pitch: -0.5, offer_pitch: -0.3}}
+  note_content:     {behavior: reaction, gaze: person, max_time: 2.4, then: listen, params: {outcome: success, scale: 0.45}}
+  note_failure:     {behavior: reaction, gaze: note, max_time: 3.6, params: {outcome: failure, then_look: person}}
+  note_gave_up:     {behavior: sad, gaze: person, max_time: 4, then: listen}
+
+transitions:
+  # Surprise, fear or a very fast approach makes it jump (interrupts anything calm).
+  - from: [sleep, listen, happy, sad]
+    to: startle
+    when: "present and (emotion.surprise > 0.55 or emotion.fear > 0.55 or approach_speed > 0.9)"
+    urgent: true
+
+  # Waking up (see wake_mode above).
+  - {from: sleep, to: notice, when: "wake_mode == 'iro' and event == 'person_approaching'", consume: true, urgent: true}
+  - {from: sleep, to: notice, when: "wake_mode == 'alone' and wake_word", consume: true, urgent: true}
+  - {from: sleep, to: notice, when: "wake_mode == 'alone' and in_view"}          # a peek saw someone
+  # someone the arm itself sees approaching (e.g. with the laptop webcam, --sense direct)
+  - {from: sleep, to: notice, when: "in_view and intent > 0.6"}
+  - {from: sleep, to: wake, when: "command == 'wake'", consume: true, urgent: true}
+  - {from: sleep, to: wake, when: "command != ''", urgent: true}
+
+  # The person it was engaging with just walked away (it looked and they were gone): disappointed.
+  - {from: [listen, happy, sad], to: left_alone, when: "not present and absent_for > 0.5 and absent_for < 3", urgent: true}
+  # Nobody around for a while (e.g. woken by a command but no one in view): back to sleep.
+  - {from: [listen, happy, sad], to: sleep, when: "not present and absent_for > 10", urgent: true}
+  - {from: left_alone, to: listen, when: "present", urgent: true}
+
+  # Task commands (later these come from IRO).
+  - {from: [listen, happy, sad], to: offer_glance, when: "command == 'offer_cup'", consume: true, do: start_task, urgent: true}
+  - {from: [listen, happy, sad], to: cup_glance, when: "command == 'bring_cup'", consume: true, do: start_task, urgent: true}
+  - {from: [listen, happy, sad], to: dance, when: "command == 'dance'", consume: true, urgent: true}
+  - {from: [listen, happy, sad], to: remind, when: "command == 'remind'", consume: true, urgent: true}
+  - {from: "*", to: sleep, when: "command == 'sleep'", consume: true, urgent: true}
+
+  # The forgotten note: IRO's task; outcome -> content reaction, or failure reaction, retry once, give up.
+  - {from: [listen, happy, sad], to: note_glance, when: "command == 'hand_note'", consume: true, do: start_task, urgent: true}
+  - {from: note_do, to: note_content, when: "task_result == 'success'"}
+  - {from: note_do, to: note_failure, when: "task_result == 'failure'"}
+  - {from: note_failure, to: note_retry_think, when: "in_state_for > 3.6 and retries < 1", do: retry}
+  - {from: note_failure, to: note_gave_up, when: "in_state_for > 3.6"}
+
+  # Offer-cup outcome: content reaction; or failure reaction, retry once, then give up.
+  - {from: offer_do, to: offer_content, when: "task_result == 'success'"}
+  - {from: offer_do, to: offer_failure, when: "task_result == 'failure'"}
+  - {from: offer_failure, to: offer_retry_think, when: "in_state_for > 3.6 and retries < 1", do: retry}
+  - {from: offer_failure, to: offer_gave_up, when: "in_state_for > 3.6"}
+
+  # Pick-and-place outcome: react, retry once (shorter, more determined forethought), then give up.
+  - {from: cup_pick, to: cup_success, when: "task_result == 'success'"}
+  - {from: cup_pick, to: cup_failure, when: "task_result == 'failure'"}
+  - {from: cup_failure, to: cup_retry_think, when: "in_state_for > 3.6 and retries < 1", do: retry}
+  - {from: cup_failure, to: cup_gave_up, when: "in_state_for > 3.6"}
+
+  # Comforting worked: the sad person is smiling now -> success reaction, then happy.
+  - {from: sad, to: comforted, when: "present and emotion.happy > 0.5", hold: 1.0}
+
+  # Mirroring the person's emotion.
+  - {from: [listen, happy], to: sad, when: "present and emotion.sad > 0.45", hold: 1.0}
+  - {from: [listen], to: happy, when: "present and emotion.happy > 0.5", hold: 1.0}
+  - {from: [happy, sad], to: listen, when: "emotion.neutral > 0.5", hold: 1.5}

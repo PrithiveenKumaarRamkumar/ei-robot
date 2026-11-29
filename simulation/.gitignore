@@ -1,0 +1,36 @@
+# Isaac Lab install and Python environments (set up separately, see README)
+IsaacLab/
+.venv/
+venv/
+env/
+.conda/
+
+# Generated output: videos, logs, test frames
+outputs/
+*.mp4
+*.log
+
+# Caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Personal notes / agent instructions
+CLAUDE.md
+
+# Large binaries (GitHub rejects files over 100 MB; keep everything well below 50 MB)
+*.zip
+*.7z
+*.tar.gz
+*.pt
+*.pth
+*.onnx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

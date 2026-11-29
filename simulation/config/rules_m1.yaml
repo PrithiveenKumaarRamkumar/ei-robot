@@ -1,0 +1,91 @@
+# Buddy arm behaviour rules. Edit freely; the file is read when the program starts.
+#
+# ── Variables you can use in `when:` ───────────────────────────────────────────────────────────
+#   present          true/false  someone is detected
+#   intent           0..1        smoothed probability that the person wants to interact
+#   emotion.<name>   0..1        smoothed emotion probabilities:
+#                                angry, disgust, fear, happy, sad, surprise, neutral
+#   top_emotion      text        the largest emotion, e.g. top_emotion == 'happy'
+#   distance         metres      head distance from the robot base (99 if nobody)
+#   approach_speed   m/s         how fast the head is coming closer (negative = moving away)
+#   present_for      seconds     how long the person has been continuously visible
+#   absent_for       seconds     how long nobody has been visible
+#   in_state_for     seconds     time spent in the current state
+#   command          text        latest unhandled task command ('' if none), e.g. 'bring_cup'
+#   task_result      text        'success' / 'failure' from the current action ('' otherwise)
+#   retries          number      retries used in the current task
+#
+# ── States ─────────────────────────────────────────────────────────────────────────────────────
+#   behavior   which motion to play (listen, happy, sad, think, failure, startle, dance, sleep,
+#              wake, remind, glance, pick_place)
+#   gaze       what the head looks at: person, cup, or none
+#   min_time   seconds before ordinary transitions may leave (urgent ones still can)
+#   max_time   seconds after which the state ends by itself and goes to `then`
+#   then       next state when max_time passes or the behaviour finishes
+#   params     extra settings passed to the behaviour
+#
+# ── Transitions ────────────────────────────────────────────────────────────────────────────────
+#   Checked top to bottom every update; the first one that matches wins.
+#   from       a state, a list of states, or "*" for any state
+#   when       condition (see variables above)
+#   hold       the condition must stay true this many seconds first
+#   urgent     true = may interrupt a state's min_time
+#   consume    true = the command is used up when this transition fires
+#   do         start_task (resets retries) or retry (adds one retry)
+
+smoothing:          # 0..1 per message; higher reacts faster, lower is steadier
+  intent: 0.25
+  emotion: 0.15
+  head: 0.4
+
+command_timeout: 15   # seconds an unhandled command waits before it is dropped
+initial: sleep
+
+states:
+  sleep:    {behavior: sleep, gaze: none}
+  wake:     {behavior: wake, gaze: person, max_time: 2.4, then: listen}
+  listen:   {behavior: listen, gaze: person}
+  happy:    {behavior: happy, gaze: person, min_time: 3}
+  sad:      {behavior: sad, gaze: person, min_time: 4}
+  startle:  {behavior: startle, gaze: person, max_time: 1.8, then: listen}
+  dance:    {behavior: dance, gaze: none, max_time: 10, then: listen, params: {bpm: 112}}
+  remind:   {behavior: remind, gaze: person, max_time: 6.5, then: listen, params: {target: cup}}
+
+  # "bring cup": forethought before the action, reaction after it (Takayama et al. 2011)
+  cup_glance:      {behavior: glance, gaze: person, max_time: 1.2, then: cup_think}
+  cup_think:       {behavior: think, gaze: cup, max_time: 1.5, then: cup_pick}
+  cup_pick:        {behavior: pick_place, gaze: none, max_time: 30, params: {object: cup, place: handover}}
+  cup_glance_back: {behavior: glance, gaze: person, max_time: 1.2, then: happy}
+  cup_failure:     {behavior: failure, gaze: person, max_time: 3.2}
+  cup_gave_up:     {behavior: sad, gaze: person, max_time: 4, then: listen}
+
+transitions:
+  # Surprise, fear or a very fast approach makes it jump (interrupts anything calm).
+  - from: [sleep, listen, happy, sad]
+    to: startle
+    when: "present and (emotion.surprise > 0.55 or emotion.fear > 0.55 or approach_speed > 0.9)"
+    urgent: true
+
+  # Waking up: someone approaches and seems to want to interact, or a command arrives.
+  - {from: sleep, to: wake, when: "present and intent > 0.6"}
+  - {from: sleep, to: wake, when: "command != ''"}
+
+  # Nobody around for a while: go back to sleep.
+  - {from: [listen, happy, sad], to: sleep, when: "absent_for > 8", urgent: true}
+
+  # Task commands (later these come from IRO).
+  - {from: [listen, happy, sad], to: cup_glance, when: "command == 'bring_cup'", consume: true, do: start_task, urgent: true}
+  - {from: [listen, happy, sad], to: dance, when: "command == 'dance'", consume: true, urgent: true}
+  - {from: [listen, happy, sad], to: remind, when: "command == 'remind'", consume: true, urgent: true}
+  - {from: "*", to: sleep, when: "command == 'sleep'", consume: true, urgent: true}
+
+  # Pick-and-place outcome: react, retry once, then give up.
+  - {from: cup_pick, to: cup_glance_back, when: "task_result == 'success'"}
+  - {from: cup_pick, to: cup_failure, when: "task_result == 'failure'"}
+  - {from: cup_failure, to: cup_think, when: "in_state_for > 3 and retries < 1", do: retry}
+  - {from: cup_failure, to: cup_gave_up, when: "in_state_for > 3"}
+
+  # Mirroring the person's emotion.
+  - {from: [listen, happy], to: sad, when: "present and emotion.sad > 0.45", hold: 1.0}
+  - {from: [listen, sad], to: happy, when: "present and emotion.happy > 0.5", hold: 1.0}
+  - {from: [happy, sad], to: listen, when: "emotion.neutral > 0.5", hold: 1.5}
