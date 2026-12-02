@@ -1,0 +1,17 @@
+* text=auto
+# IRO's own files stay byte-identical to the robot's (LF) on every machine
+iro-robot/** text=auto eol=lf
+# the published dashboard stays byte-identical to EdgeCNNLatency's index.html
+handoff/report-2026-11-14/*.html -text
+*.sh text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.ps1 text eol=crlf
+*.pdf binary
+*.mp4 binary
+*.onnx binary
+*.tflite binary
+*.png binary
+# models/ is in git through Git LFS, at the user's request (2026-11-14): 3.26 GB of weights, five files over
+# GitHub's 100 MB limit. Install Git LFS before cloning, or run `git lfs pull` after.
+models/** filter=lfs diff=lfs merge=lfs -text
